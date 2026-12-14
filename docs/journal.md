@@ -1,0 +1,56 @@
+# Journal du projet
+
+Fichier tenu à jour au fil du projet : décisions, constats sur les données, modifications du code.
+Les entrées les plus récentes sont en haut de chaque section.
+
+## Décisions
+
+| Date | Décision | Raison | Alternative écartée |
+|---|---|---|---|
+| 14/12/2026 | data.py, features.py | « Tranche revenu par habitant » et « Strate population 2025 » lues en texte puis converties en nombres (valeurs vides dans l'export 2018-2025, signalées par un DtypeWarning) |
+| 14/12/2026 | src/sante_fi_communes/evaluation.py, scripts/evaluer.py | Création : découpage temporel sans fuite (assertion t + h <= T), persistance, logistique L2, LightGBM (graine 42), métriques AUC-PR, Brier, P@k et R@k sur toutes les communes et sur les communes saines ; backtesting sur toutes les origines possibles |
+| 14/12/2026 | docs/data_manifest.md | Empreinte de l'export 2018-2025 ajoutée |
+| 14/12/2026 | scripts/construire_panel.py | Création : construit le panel en une commande ; un panel intermédiaire par fichier brut (reprise possible), panel complet dans data/processed/panel.parquet ; option --recent pour l'export 2018-2025 |
+| 14/12/2026 | Seuil de capacité de désendettement : 12 ans | Plafond national de référence des communes, art. 29 de la loi n° 2018-32 du 22/01/2018 (LPFP 2018-2022), vérifié sur Légifrance | 11 ou 13 ans (testés en sensibilité) |
+| 14/12/2026 | Le top 100 n'est qu'une liste courte de priorité ; l'évaluation porte aussi sur k = 500 et 1 000, sur l'AUC-PR, et surtout sur les nouvelles entrées en difficulté | En 2017, 4 865 communes (13,9 %) remplissent déjà la définition : un top 100 est trivial pour la persistance | Évaluer seulement sur le top 100 |
+| 14/12/2026 | Variables explicatives = ratios regroupés par mécanisme économique, jamais de montants bruts | Éviter que le modèle confonde taille de la commune et risque | Montants bruts |
+| 14/12/2026 | Communes fusionnées additionnées sur le périmètre 2025 | Le bureau raisonne sur les communes actuelles ; les montants sont additifs | Modéliser au périmètre historique (limite : une difficulté avant fusion est diluée) |
+| 14/12/2026 | Budget principal uniquement | Les ratios officiels sont calculés sur le budget principal ; les budgets annexes (eau, transport…) relèvent d'autres logiques | Comptes consolidés (test de robustesse futur) |
+| 14/12/2026 | Seuls les agrégats présents toutes les années servent au modèle | La liste évolue (DETR seulement en 2012 ; TVA et Fonds de soutien aux emprunts à risque absents en 2012) | Tous les agrégats |
+| 14/12/2026 | CSV 2018-2025 compressé à la volée (curl | gzip) ; archives jamais décompressées | Disque presque plein ; un an décompressé ≈ 1 Go | Stocker les CSV bruts |
+
+## Constats sur les données
+
+- **Panel complet 2012-2025** : 488 127 lignes (commune × exercice), environ 34 870 communes par an ; 2025 : 34 778 (une centaine de comptes 2025 pas encore publiés). Le fichier 2018-2025 (5,5 Go bruts) se traite en 47 s grâce à la lecture par blocs.
+- **Troisième différence de format** : dans l'export 2018-2025, « Tranche revenu par habitant » mélange nombres et cases vides (plantage de l'écriture Parquet). Règle retenue : typer explicitement les colonnes à la lecture.
+- **Premiers résultats (2012-2017, prévision 2016 → 2017)** : AUC-PR persistance 0,33, logistique 0,43, LightGBM 0,48 (taux de base 0,14) ; P@100 : 0,30 / 0,70 / 0,85. Sur les nouvelles entrées (taux de base 0,09) : AUC-PR 0,17 / 0,24 / 0,27. LightGBM bat nettement la persistance, y compris là où elle ne peut rien.
+- **Horizon 3 ans impossible sur 2012-2017 sans fuite** : tester l'origine 2014 exigerait des cibles connues en 2014 pour des origines <= 2011. Il faut les données 2018-2025.
+- **La difficulté est instable d'une année sur l'autre** (2016 → 2017) : seules 44 % des communes en difficulté en 2016 le sont encore en 2017, et 9,2 % des communes saines basculent. Environ 7,9 % des communes sont de « nouvelles entrées » chaque année. La persistance est donc une baseline faible, et la cible est bruitée sur une seule année (hypothèse : petites épargnes brutes très volatiles).
+- **Taux de base 2017** (définition provisoire) : épargne brute négative 1 840 communes (5,3 %) ; capacité de désendettement > 12 ans 3 025 (8,7 %) ; au total 4 865 sur 34 917 (13,9 %). Taux voisin dans toutes les strates de population (11 à 16 %).
+- **Deux formats de livraison** : archives 2012-2017 (décimale virgule, champs entre guillemets, agrégats mal encodés) ; export 2018-2025 (décimale point, BOM en tête, agrégats bien encodés). Mêmes noms pour les 18 colonnes utilisées.
+- **Encodage** : la colonne Agrégat des archives est du UTF-8 relu en latin-1 (« DÃ©pÃ´ts » pour « Dépôts ») ; corrigé par encode('latin-1').decode('utf-8').
+- **Budgets annexes** plus nombreux que les principaux dans les lignes (M4, M41, M43, M49…).
+- **Fusions** : codes 2025 appliqués aux années passées ; 40 424 couples (commune, agrégat) en plusieurs lignes en 2012 ; 34 871 communes en 2012 au périmètre 2025.
+- **Fichier trié par agrégat** : les premières lignes ne sont pas un échantillon représentatif.
+- **Fichiers indisponibles** : communes_manquantes_2024 et 2025 (le serveur OFGL répond NotFoundResource).
+
+## Modifications
+
+| Date | Fichier | Modification |
+|---|---|---|
+| 14/12/2026 | src/sante_fi_communes/features.py | Création : calculer_ratios (16 ratios par mécanisme), en_difficulte (EB < 0 ou dette > 12 × EB), construire_table (dynamiques à 1 et 3 ans, cibles à t+1 et t+3, nouvelles entrées ; décalages par jointure sur l'année). Testé sur 2015-2017 |
+| 14/12/2026 | (page de suivi) | Chronomètres automatiques selon le statut ; plan réorganisé autour de l'échéance de midi |
+| 14/12/2026 | docs/journal.md | Création du journal |
+| 14/12/2026 | src/sante_fi_communes/data.py | Création : lire_fichier (blocs, budget principal, montants virgule ou point, BOM, encodage) et construire_panel (pivot, somme des communes fusionnées, population sans double compte). Testé sur deux faux fichiers aux deux formats |
+| 14/12/2026 | docs/data_manifest.md | Sources, URL et empreintes SHA-256 des archives 2012-2017 |
+| 14/12/2026 | .gitignore | Version commentée : données, environnement, caches, secrets |
+| 14/12/2026 | — | Environnement uv (Python 3.12), arborescence, premier commit 0d56208 |
+
+## Reste à faire (version 1, échéance 15/12 midi)
+
+1. Panel 2012-2017 puis 2018-2025 en Parquet
+2. ~~Ratios et cibles à 1 et 3 ans (features.py)~~ fait
+2 bis. Bilan macro des finances communales 2012-2025, comparé aux chiffres officiels (30 min)
+3. Persistance et LightGBM, validation temporelle, métriques
+4. TimesFM 2.5 zero-shot sur un échantillon
+5. SHAP, application Streamlit minimale, README, mise en ligne GitHub
