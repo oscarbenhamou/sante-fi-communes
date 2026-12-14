@@ -1,0 +1,37 @@
+variable,importance_shap,libelle
+capacite_desendettement,0.5831065220419881,Capacité de désendettement (ans)
+taux_epargne_gestion,0.41899880020829194,Taux d'épargne de gestion
+log_population,0.2716526698679492,Taille (log population)
+taux_epargne_brute,0.18682075108484453,Taux d'épargne brute
+var_taux_epargne_brute_1an,0.1648457125977743,Évolution sur 1 an(s) : taux d'épargne brute
+part_impots_locaux,0.12114896154373266,Part des impôts locaux
+part_dgf,0.11651571829946801,Part de la DGF dans les recettes
+fonds_roulement_jours,0.09642314733292966,Fonds de roulement (jours de dépenses)
+annuite_sur_recettes,0.07766350679959559,Annuité / recettes
+en_difficulte_t-1,0.07124697737475662,En difficulté l'an dernier
+equipement_sur_recettes,0.06881229654330807,Dépenses d'équipement / recettes
+var_part_dgf_1an,0.06364468958177961,Évolution sur 1 an(s) : part de la dgf dans les recettes
+var_taux_epargne_brute_3an,0.05430171340610222,Évolution sur 3 an(s) : taux d'épargne brute
+var_equipement_sur_recettes_1an,0.05312165615636119,Évolution sur 1 an(s) : dépenses d'équipement / recettes
+dette_sur_recettes,0.04863550383837764,Dette / recettes de fonctionnement
+charges_financieres_sur_recettes,0.045744356390767,Charges financières / recettes
+part_frais_personnel,0.04574234266478777,Part des frais de personnel
+var_part_frais_personnel_1an,0.04460886934324046,Évolution sur 1 an(s) : part des frais de personnel
+dette_par_habitant,0.04329252244187701,Dette par habitant (€)
+en_difficulte_t-3,0.04244449147926461,En difficulté il y a 3 ans
+var_dette_sur_recettes_1an,0.04071148189803305,Évolution sur 1 an(s) : dette / recettes de fonctionnement
+var_part_frais_personnel_3an,0.03490445396858682,Évolution sur 3 an(s) : part des frais de personnel
+var_part_dgf_3an,0.03473201488554983,Évolution sur 3 an(s) : part de la dgf dans les recettes
+Strate population 2025,0.032284283602026835,Strate de population
+en_difficulte,0.021649413484379574,En difficulté cette année
+Tranche revenu par habitant,0.01919564471622267,Tranche de revenu par habitant
+var_dette_sur_recettes_3an,0.01681860151659533,Évolution sur 3 an(s) : dette / recettes de fonctionnement
+part_concours_etat,0.01641707177938098,Part des concours de l'État
+taux_epargne_nette,0.01629944177613972,Taux d'épargne nette
+var_equipement_sur_recettes_3an,0.008350402255900584,Évolution sur 3 an(s) : dépenses d'équipement / recettes
+Commune de montagne,0.006716728893955931,Commune de montagne
+Outre-mer,0.0027056036037102593,Outre-mer
+Commune rurale,0.0009004031325115935,Commune rurale
+Commune touristique,0.0007168743869425898,Commune touristique
+nb_communes_avant_fusion,0.0006767090822463988,Nombre de communes fusionnées
+Présence QPV,3.3467379166475225e-05,Quartier prioritaire

@@ -22,9 +22,11 @@ def decouper(table, origine_test, h):
     """Renvoie (entraînement, test) sans fuite d'information du futur."""
     cible = f"cible_{h}an"
     connu = table[cible].notna()
-    train = table[connu & (table[ANNEE] + h <= origine_test)]
+    # Année à laquelle la cible est connue : t + h (cible annuelle) ou t + h + 1 (cible durable)
+    fin = table.get(f"fin_cible_{h}an", table[ANNEE] + h)
+    train = table[connu & (fin <= origine_test)]
     test = table[connu & (table[ANNEE] == origine_test)]
-    assert (train[ANNEE] + h).max() <= origine_test, "fuite : cible future dans l'entraînement"
+    assert fin[train.index].max() <= origine_test, "fuite : cible future dans l'entraînement"
     return train, test
 
 

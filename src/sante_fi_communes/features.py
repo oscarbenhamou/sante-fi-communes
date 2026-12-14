@@ -72,11 +72,16 @@ DYNAMIQUES = ["taux_epargne_brute", "dette_sur_recettes", "part_frais_personnel"
               "part_dgf", "equipement_sur_recettes"]
 
 
-def construire_table(panel, horizons=(1, 3), seuil=SEUIL_DESENDETTEMENT):
+def construire_table(panel, horizons=(1, 3), seuil=SEUIL_DESENDETTEMENT, cible="annuelle"):
     """Une ligne par (commune, origine t) : variables connues en t, cibles en t + h.
 
     Les décalages se font par jointure sur l'année (et non par position),
     ce qui reste correct quand une année manque pour une commune.
+
+    cible = "annuelle" : en difficulté en t + h.
+    cible = "durable"  : en difficulté en t + h ET en t + h + 1 (deux années de suite),
+    ce qui retire le bruit des franchissements de seuil ponctuels. Elle n'est connue
+    qu'en t + h + 1 : la colonne fin_cible_{h}an le dit au découpage temporel.
     """
     ratios = calculer_ratios(panel)
     if seuil != SEUIL_DESENDETTEMENT:
@@ -103,11 +108,19 @@ def construire_table(panel, horizons=(1, 3), seuil=SEUIL_DESENDETTEMENT):
             table = table.drop(columns=f"{c}_t-{k}")
 
     # Cibles : état en t + h, et « nouvelle entrée » (saine en t, en difficulté en t + h)
+    decalages = (0, 1) if cible == "durable" else (0,)
     for h in horizons:
-        futur = ratios[[COMMUNE, ANNEE, "en_difficulte"]].copy()
-        futur[ANNEE] = futur[ANNEE] - h  # la valeur de t + h est rattachée à t
-        futur = futur.rename(columns={"en_difficulte": f"cible_{h}an"})
-        table = table.merge(futur, on=[COMMUNE, ANNEE], how="left")
+        etats = []
+        for d in decalages:
+            futur = ratios[[COMMUNE, ANNEE, "en_difficulte"]].copy()
+            futur[ANNEE] = futur[ANNEE] - (h + d)  # la valeur de t + h + d est rattachée à t
+            futur = futur.rename(columns={"en_difficulte": f"_etat_{d}"})
+            table = table.merge(futur, on=[COMMUNE, ANNEE], how="left")
+            etats.append(f"_etat_{d}")
+        # Produit des états : 1 seulement si en difficulté à chaque année ; NaN si une année est inconnue
+        table[f"cible_{h}an"] = table[etats].prod(axis=1, min_count=len(etats))
+        table = table.drop(columns=etats)
+        table[f"fin_cible_{h}an"] = table[ANNEE] + h + decalages[-1]
         table[f"nouvelle_entree_{h}an"] = np.where(
             table[f"cible_{h}an"].isna(), np.nan,
             ((table["en_difficulte"] == 0) & (table[f"cible_{h}an"] == 1)).astype(float))
@@ -118,4 +131,4 @@ def colonnes_variables(table):
     """Colonnes utilisables comme variables explicatives (ni clés, ni cibles)."""
     exclues = {COMMUNE, ANNEE}
     return [c for c in table.columns if c not in exclues
-            and not c.startswith(("cible_", "nouvelle_entree_"))]
+            and not c.startswith(("cible_", "nouvelle_entree_", "fin_cible_"))]

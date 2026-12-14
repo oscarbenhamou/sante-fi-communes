@@ -7,6 +7,10 @@ Les entrées les plus récentes sont en haut de chaque section.
 
 | Date | Décision | Raison | Alternative écartée |
 |---|---|---|---|
+| 15/12/2026 | app/app.py | Application Streamlit : classement filtrable (horizon, département, taille, nouvelles entrées), fiche commune (comptes, comparaison à la strate, capacité de désendettement et seuil, SHAP), vue macro (chocs annotés), performance des modèles, import d'une nouvelle année avec contrôle de complétude, méthode et limites. Testée avec AppTest |
+| 15/12/2026 | features.py, evaluation.py, evaluer.py | Option --cible durable ; colonne fin_cible_{h}an pour que le découpage n'utilise que des cibles connues à la date de test |
+| 15/12/2026 | prediction.py, predire.py | Contributions SHAP par commune enregistrées (data/processed/shap.parquet) ; population de la dernière année (et non de la première) |
+| 15/12/2026 | src/sante_fi_communes/prediction.py, scripts/predire.py | Création : modèle final (toutes les cibles connues), prédictions 2026 et 2028 pour toutes les communes, top 100 avec 4 facteurs SHAP lisibles, importance globale ; « non calculable » quand l'épargne brute est négative ou nulle |
 | 14/12/2026 | timesfm_zero_shot.py | Conflit OpenMP confirmé (TimesFM passe, puis LightGBM plante dans le même processus) : TimesFM tourne dans un processus séparé (--phase timesfm) qui écrit ses prévisions dans data/interim ; LightGBM dans le processus principal. Même échantillon garanti par la graine fixe |
 | 14/12/2026 | evaluation.py, timesfm_zero_shot.py | Plantage (code 139) au chargement de TimesFM : conflit OpenMP présumé entre LightGBM et PyTorch sur macOS. PyTorch importé en premier, LightGBM importé seulement dans entrainer_lgbm |
 | 14/12/2026 | Exports filtrés à la source (année, budget, colonnes) pour les prochains téléchargements | 20 fois plus rapide et sans risque de troncature d'un flux d'une heure | Export complet |
@@ -30,6 +34,11 @@ Les entrées les plus récentes sont en haut de chaque section.
 
 ## Constats sur les données
 
+- **Validation externe du pipeline** : nos sommes d'épargne brute des communes (13,45 / 14,65 / 14,21 / 14,62 Md€ de 2022 à 2025), d'épargne nette (7,12 / 8,15 / 7,76 / 8,07) et de dépenses d'investissement hors remboursements (24,91 / 27,25 / 29,85 / 31,78) coïncident avec les annexes du rapport 2026 de l'OFGL (14,63 Md€ d'épargne brute en 2025 ; l'écart de 0,01 correspond aux comptes 2025 encore manquants). Budgets annexes, fusions et encodage sont donc correctement traités.
+- **Cible « difficulté durable »** (deux années de suite ; découpage décalé d'un an) : taux de base 4,6 % à 1 an. LightGBM : AUC-PR 0,27 soit 6,0 fois le hasard (contre 3,9 fois pour la cible annuelle) ; P@100 0,59 (12,7 fois le hasard) ; nouvelles entrées 4,2 fois le hasard (contre 3,2). À 3 ans : 3,6 fois (contre 2,4). Le signal est plus net une fois le bruit des franchissements ponctuels retiré : l'hypothèse du bruit est confirmée.
+- **Taille des communes et SHAP** : la contribution SHAP de la taille est positive pour les communes de moins de 500 habitants (+0,28 sous 200) et négative au-delà de 2 000 (−0,82 au-delà de 10 000). La volatilité du taux d'épargne brute (écart-type médian 2012-2025) est de 0,122 sous 200 habitants contre 0,033 au-delà de 10 000. Mécanisme probable : petits budgets, une opération ponctuelle fait basculer le ratio. Taux de difficulté 2025 : 16,9 % sous 200 habitants, 7,7 % au-delà de 10 000.
+- **TimesFM 2.5 zero-shot sur 1 000 communes** : à 1 an (2023 → 2024, base 0,108) AUC-PR TimesFM 0,28, LightGBM 0,39, persistance 0,21 ; à 3 ans (2022 → 2025, base 0,118) 0,18 / 0,22 / 0,18. Prévision de l'épargne brute : TimesFM bat « dernière valeur » (1 an : MAE 92 562 € contre 99 991 €, sMAPE 47,7 % contre 54,4 % ; 3 ans : 130 749 € contre 135 490 €). Hypothèse centrale confirmée : le modèle entraîné sur toutes les communes bat le modèle de fondation commune par commune pour classer le risque ; TimesFM reste utile pour prévoir les niveaux.
+- **SHAP (modèle final)** : variables les plus influentes à 1 an : capacité de désendettement, taux d'épargne de gestion, taille, taux d'épargne brute, évolution du taux d'épargne brute, part des impôts locaux, part de la DGF, fonds de roulement. Cohérent avec l'analyse financière classique.
 - **Premier test TimesFM 2.5 zero-shot** (200 communes, prévision 2023 → 2024, taux de base 0,09) : AUC-PR TimesFM 0,33, LightGBM 0,51, persistance 0,25. Prévision de l'épargne brute 2024 : MAE TimesFM 178 182 € contre 169 631 € pour « dernière valeur », mais sMAPE 44,4 % contre 52,6 %. Échantillon trop petit pour conclure (les P@k n'ont pas de sens sur 200 communes) : à refaire sur 1 000 communes et à 3 ans.
 - **Backtesting propre 2012-2025** (moyennes sur 11 années de test à 1 an, 7 à 3 ans) :
   - 1 an, toutes communes (taux de base ≈ 0,11) : AUC-PR persistance 0,29 / logistique 0,38 / LightGBM 0,42 ; P@100 0,30 / 0,64 / 0,78 ; P@500 0,36 / 0,61 / 0,70.
@@ -64,6 +73,10 @@ Les entrées les plus récentes sont en haut de chaque section.
 | 14/12/2026 | .gitignore | Version commentée : données, environnement, caches, secrets |
 | 14/12/2026 | — | Environnement uv (Python 3.12), arborescence, premier commit 0d56208 |
 
+## Point d'étape (15/12, 0 h 30)
+
+Version 1 validée par Oscar : application lancée et fonctionnelle (Chrome ; page blanche sous Safari, connexion WebSocket probablement bloquée).
+
 ## Reste à faire (version 1, échéance 15/12 midi)
 
 1. Panel 2012-2017 puis 2018-2025 en Parquet
@@ -71,4 +84,5 @@ Les entrées les plus récentes sont en haut de chaque section.
 2 bis. Bilan macro des finances communales 2012-2025, comparé aux chiffres officiels (30 min)
 3. Persistance et LightGBM, validation temporelle, métriques
 4. TimesFM 2.5 zero-shot sur un échantillon
-5. SHAP, application Streamlit minimale, README, mise en ligne GitHub
+5. ~~SHAP, application Streamlit~~ fait
+6. Affiner l'application, README et fiche modèle, mise en ligne GitHub, envoi
