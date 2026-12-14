@@ -59,7 +59,9 @@ def en_difficulte(epargne_brute, dette, seuil=SEUIL_DESENDETTEMENT):
     avec de la dette compte comme une capacité de désendettement infinie.
     """
     eb, d = epargne_brute, dette.fillna(0)
-    return ((eb < 0) | ((eb == 0) & (d > 0)) | ((eb > 0) & (d > seuil * eb))).astype(int)
+    resultat = ((eb < 0) | ((eb == 0) & (d > 0)) | ((eb > 0) & (d > seuil * eb))).astype(float)
+    # Épargne brute inconnue (année incomplète) : état inconnu, et non « sain ».
+    return resultat.where(eb.notna())
 
 
 CONTEXTE_OUI_NON = ["Commune rurale", "Commune de montagne", "Commune touristique",

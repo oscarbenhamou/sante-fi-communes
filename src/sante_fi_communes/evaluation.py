@@ -4,7 +4,6 @@ Règle anti-fuite : pour tester des prévisions faites depuis l'origine T,
 on n'entraîne que sur des origines t dont la cible (en t + h) était
 déjà connue en T, c'est-à-dire t + h <= T.
 """
-import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from sklearn.impute import SimpleImputer
@@ -57,6 +56,10 @@ def logistique(train, test, h):
 
 
 def entrainer_lgbm(train, h):
+    # Import tardif : sur macOS, charger LightGBM avant PyTorch provoque un conflit
+    # entre leurs bibliothèques OpenMP (plantage au chargement de TimesFM).
+    import lightgbm as lgb
+
     X = colonnes_variables(train)
     modele = lgb.LGBMClassifier(
         n_estimators=400, learning_rate=0.03, num_leaves=31, min_child_samples=50,

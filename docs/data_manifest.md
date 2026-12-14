@@ -17,6 +17,9 @@ Le fichier 2018-2025 est compressé pendant le téléchargement :
 | ofgl_base_communes_2016_pj.zip | https://www.data.gouv.fr/api/1/datasets/r/562a8d3b-ff94-4797-b16a-6f031c95445a | 362176ecad75695d6d759be5e4013a8612e841fc982b21f521788abd2524a720 |
 | ofgl_base_communes_2017_pj.zip | https://www.data.gouv.fr/api/1/datasets/r/34133b30-05f6-4089-a286-549a45af6490 | 48872a25225c66e73d623124538330ea8bf9951006dffd6d5f111354a2b6fadb |
 | ofgl-base-communes.csv.gz (2018-2025) | https://www.data.gouv.fr/api/1/datasets/r/7701d6a6-97e4-4938-9c38-a852cb14cfba | d32394b9e6e3345f0dbcba56017e2f43be2897e76cbd880e5f32ed4c295d3ca9 |
+| ofgl-base-communes-2018.csv.gz (2018, budget principal, 18 colonnes) | https://data.ofgl.fr/api/explore/v2.1/catalog/datasets/ofgl-base-communes/exports/csv?use_labels=true&select=exer,com_code,com_name,insee,dep_code,reg_code,outre_mer,type_de_budget,nomen,agregat,montant,ptot,tranche_population,rural,montagne,touristique,tranche_revenu_imposable_par_habitant,qpv&refine=exer:2018&refine=type_de_budget:Budget%20principal | 4119451b2a36b7f1cdbdbeeeff3dbb00b48b6cac001ddf6f63cac2b73008257f |
+
+L'export complet est tronqué sur 2018 (204 465 lignes au lieu d'environ 2,7 millions) : l'année 2018 provient de l'export filtré ci-dessus (199 Mo bruts, 3 min).
 
 Liste des agrégats : https://data.ofgl.fr/pages/methodologie-agregats-jeux-donnees/?jeu_donnees=ofgl-base-communes
 

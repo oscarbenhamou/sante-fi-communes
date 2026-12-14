@@ -7,6 +7,15 @@ Les entrées les plus récentes sont en haut de chaque section.
 
 | Date | Décision | Raison | Alternative écartée |
 |---|---|---|---|
+| 14/12/2026 | timesfm_zero_shot.py | Conflit OpenMP confirmé (TimesFM passe, puis LightGBM plante dans le même processus) : TimesFM tourne dans un processus séparé (--phase timesfm) qui écrit ses prévisions dans data/interim ; LightGBM dans le processus principal. Même échantillon garanti par la graine fixe |
+| 14/12/2026 | evaluation.py, timesfm_zero_shot.py | Plantage (code 139) au chargement de TimesFM : conflit OpenMP présumé entre LightGBM et PyTorch sur macOS. PyTorch importé en premier, LightGBM importé seulement dans entrainer_lgbm |
+| 14/12/2026 | Exports filtrés à la source (année, budget, colonnes) pour les prochains téléchargements | 20 fois plus rapide et sans risque de troncature d'un flux d'une heure | Export complet |
+| 14/12/2026 | TimesFM 2.5 comme modèle de fondation de référence | Poids sous licence Apache-2.0 ; les poids de TimesFM 3.0 sont sous licence non commerciale, incompatibles avec un outil de production à la DGFiP | TimesFM 3 (testé en comparaison seulement) |
+| 14/12/2026 | Cible TimesFM : P(EB < dette / 12) | Équivalence exacte avec la définition (EB < 0 ou dette > 12 × EB) ; TimesFM prévoit des séries, pas des classes | Seuil sur la prévision ponctuelle seule |
+| 14/12/2026 | scripts/timesfm_zero_shot.py | Création : TimesFM zero-shot sur un échantillon (2.5 par défaut, 3 en option) ; prévision de l'épargne brute et de la dette, probabilité de difficulté = P(EB < dette / 12) lue sur les quantiles ; comparaison à LightGBM et à la persistance sur le même échantillon ; MAE et sMAPE de la prévision d'EB contre « dernière valeur » |
+| 14/12/2026 | scripts/construire_panel.py | Remplacement de 2018 par un export filtré s'il est présent ; contrôle de complétude par année (part d'épargne brute renseignée, alerte sous 95 %) |
+| 14/12/2026 | pyproject.toml, uv.lock | Ajout de timesfm[torch] (timesfm 3.0.2, torch 2.15.0) |
+| 14/12/2026 | features.py | en_difficulte renvoie « inconnu » (NaN) quand l'épargne brute manque, au lieu de « sain » : sans ce correctif, 2018 apparaissait sans aucune commune en difficulté |
 | 14/12/2026 | data.py, features.py | « Tranche revenu par habitant » et « Strate population 2025 » lues en texte puis converties en nombres (valeurs vides dans l'export 2018-2025, signalées par un DtypeWarning) |
 | 14/12/2026 | src/sante_fi_communes/evaluation.py, scripts/evaluer.py | Création : découpage temporel sans fuite (assertion t + h <= T), persistance, logistique L2, LightGBM (graine 42), métriques AUC-PR, Brier, P@k et R@k sur toutes les communes et sur les communes saines ; backtesting sur toutes les origines possibles |
 | 14/12/2026 | docs/data_manifest.md | Empreinte de l'export 2018-2025 ajoutée |
@@ -21,6 +30,15 @@ Les entrées les plus récentes sont en haut de chaque section.
 
 ## Constats sur les données
 
+- **Premier test TimesFM 2.5 zero-shot** (200 communes, prévision 2023 → 2024, taux de base 0,09) : AUC-PR TimesFM 0,33, LightGBM 0,51, persistance 0,25. Prévision de l'épargne brute 2024 : MAE TimesFM 178 182 € contre 169 631 € pour « dernière valeur », mais sMAPE 44,4 % contre 52,6 %. Échantillon trop petit pour conclure (les P@k n'ont pas de sens sur 200 communes) : à refaire sur 1 000 communes et à 3 ans.
+- **Backtesting propre 2012-2025** (moyennes sur 11 années de test à 1 an, 7 à 3 ans) :
+  - 1 an, toutes communes (taux de base ≈ 0,11) : AUC-PR persistance 0,29 / logistique 0,38 / LightGBM 0,42 ; P@100 0,30 / 0,64 / 0,78 ; P@500 0,36 / 0,61 / 0,70.
+  - 1 an, nouvelles entrées : AUC-PR 0,14 / 0,21 / 0,24 ; P@100 0,27 / 0,41 / 0,48.
+  - 3 ans, toutes communes : AUC-PR 0,20 / 0,24 / 0,26 ; P@100 0,25 / 0,41 / 0,56.
+  - LightGBM est premier à chaque année de test, y compris 2019 → 2020 (Covid) et 2021 → 2022 (énergie). Les performances baissent à 3 ans, comme attendu.
+- **Avertissements bénins** : variables à 3 ans entièrement vides pour les premières origines (imputation ignorée) ; paramètre C de LogisticRegression déprécié (à remplacer par alpha).
+- **2018 récupéré par un export filtré** (année 2018, budget principal, 18 colonnes) : 199 Mo bruts en 3 min, contre 5,5 Go en 1 h 13 pour l'export complet. Panel 2012-2025 complet : épargne brute renseignée pour 100 % des communes chaque année.
+- **Export 2018-2025 tronqué sur 2018** : 204 465 lignes en 2018 contre environ 2,7 millions pour chaque autre année ; seuls 6 agrégats présents (épargne brute et dette absentes). Le flux du serveur s'est interrompu (ralentissement observé vers 2,1 Go) sans erreur détectable : l'archive gzip reste valide. Leçon : contrôler le nombre de lignes par année, pas seulement l'intégrité du fichier.
 - **Panel complet 2012-2025** : 488 127 lignes (commune × exercice), environ 34 870 communes par an ; 2025 : 34 778 (une centaine de comptes 2025 pas encore publiés). Le fichier 2018-2025 (5,5 Go bruts) se traite en 47 s grâce à la lecture par blocs.
 - **Troisième différence de format** : dans l'export 2018-2025, « Tranche revenu par habitant » mélange nombres et cases vides (plantage de l'écriture Parquet). Règle retenue : typer explicitement les colonnes à la lecture.
 - **Premiers résultats (2012-2017, prévision 2016 → 2017)** : AUC-PR persistance 0,33, logistique 0,43, LightGBM 0,48 (taux de base 0,14) ; P@100 : 0,30 / 0,70 / 0,85. Sur les nouvelles entrées (taux de base 0,09) : AUC-PR 0,17 / 0,24 / 0,27. LightGBM bat nettement la persistance, y compris là où elle ne peut rien.
