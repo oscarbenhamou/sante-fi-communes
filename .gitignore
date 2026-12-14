@@ -1,0 +1,29 @@
+# .gitignore — fichiers que Git ne suit pas et qui ne vont jamais sur GitHub
+
+# Python : fichiers générés automatiquement
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Environnement virtuel (recréé par `uv sync` à partir de uv.lock)
+.venv/
+
+# Outils de test et de qualité du code
+.pytest_cache/
+.ruff_cache/
+
+# Données : volumineuses et téléchargeables depuis data.gouv.fr.
+# Leur provenance est tracée dans docs/data_manifest.md.
+data/
+
+# Jupyter : sauvegardes automatiques
+.ipynb_checkpoints/
+
+# Secrets et variables locales (ne jamais publier)
+.env
+
+# macOS
+.DS_Store
