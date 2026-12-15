@@ -66,33 +66,63 @@ st.set_page_config(page_title="Santé financière des communes", layout="wide")
 
 
 # ---------------------------------------------------------------- données
-@st.cache_data(show_spinner="Chargement des données…")
+def liberer_memoire():
+    """Rend au système la mémoire libérée après lecture des fichiers (hébergement gratuit limité en mémoire)."""
+    import gc
+    gc.collect()
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)   # Linux seulement ; sans effet ailleurs
+    except Exception:
+        pass
+
+
+try:
+    import pyarrow as _pa
+    _pa.set_memory_pool(_pa.system_memory_pool())
+except Exception:
+    pass
+
+
+# cache_resource : une seule copie en mémoire, partagée entre visiteurs (cache_data copierait les tables)
+@st.cache_resource(show_spinner="Chargement des données…")
 def charger_panel():
     panel = pd.read_parquet(PROCESSED / "panel.parquet")
     panel["classe_taille"] = pd.cut(panel["population"], CLASSES, labels=NOMS_CLASSES)
-    panel["libelle_commune"] = (panel["Nom 2025 Commune"] + " ("
+    panel["libelle_commune"] = (panel["Nom 2025 Commune"].astype(str) + " ("
                                 + panel["Code Insee 2025 Département"].astype(str) + ")")
+    liberer_memoire()
     return panel
 
 
-@st.cache_data(show_spinner=False)
-def charger_ratios(panel):
+@st.cache_resource(show_spinner=False)
+def charger_ratios(_panel):
+    panel = _panel
     r = calculer_ratios(panel)
     r["classe_taille"] = panel["classe_taille"].to_numpy()
+    liberer_memoire()
     return r
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)
 def lire(chemin):
     chemin = Path(chemin)
     if not chemin.exists():
         return None
-    return pd.read_parquet(chemin) if chemin.suffix == ".parquet" else pd.read_csv(chemin)
+    d = pd.read_parquet(chemin) if chemin.suffix == ".parquet" else pd.read_csv(chemin)
+    liberer_memoire()
+    return d
 
 
-@st.cache_data(show_spinner=False)
-def courbes_capacite(scores, h, saines_seulement=False, k_max=3000):
-    """Pour chaque modèle et chaque année de test : vraies difficultés cumulées dans les k premiers."""
+@st.cache_resource(show_spinner=False)
+def courbes_capacite(_scores, h, saines_seulement=False, k_max=3000):
+    """Pour chaque modèle et chaque année de test : vraies difficultés cumulées dans les k premiers.
+    En ligne, ces courbes sont précalculées (data_app/courbes_capacite.parquet) pour économiser la mémoire."""
+    pre = RACINE / "data_app/courbes_capacite.parquet"
+    if EN_LIGNE and pre.exists():
+        c = pd.read_parquet(pre)
+        return c[(c["h"] == h) & (c["saines"] == saines_seulement)].drop(columns=["h", "saines"])
+    scores = _scores
     s = scores[(scores["h"] == h) & scores["modèle"].isin(MODELES_COMPARES)]
     if saines_seulement:
         s = s[s["saine"]]
@@ -928,4 +958,5 @@ with onglets[4]:
                                     capture_output=True, text=True, cwd=RACINE)
             st.code(sortie.stdout[-3000:] or sortie.stderr[-3000:])
             st.cache_data.clear()
+            st.cache_resource.clear()
             statut.update(label="Mise à jour terminée : rechargez la page.", state="complete")
