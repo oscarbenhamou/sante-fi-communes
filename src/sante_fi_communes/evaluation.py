@@ -45,6 +45,32 @@ def persistance(train, test, h):
     return (proba + 1e-6 * departage).clip(0, 1).to_numpy()
 
 
+def points_expert(df):
+    """Barème par points inspiré de l'analyse financière classique (transparent, sans apprentissage).
+
+    Ce n'est pas SCORE (dont la méthode n'est pas publique) : c'est une reconstitution
+    du type de règles à seuils qu'utilise l'analyse financière des collectivités.
+    """
+    teb, cd = df["taux_epargne_brute"], df["capacite_desendettement"]
+    pts = np.select([teb < 0, teb < 0.05, teb < 0.10, teb < 0.15], [4, 3, 2, 1], 0)
+    endettee = df["dette_sur_recettes"].fillna(0) > 0
+    pts += np.select([cd.isna() & endettee, cd > 12, cd > 10, cd > 8], [4, 3, 2, 1], 0)
+    pts += np.select([df["fonds_roulement_jours"] < 0, df["fonds_roulement_jours"] < 30], [2, 1], 0)
+    pts += (df["part_frais_personnel"] > 0.60).astype(int)
+    pts += (df["dette_sur_recettes"] > 1.5).astype(int)
+    pts += (df["var_taux_epargne_brute_1an"] < -0.05).astype(int)
+    return pts
+
+
+def score_expert(train, test, h):
+    """Barème expert, converti en probabilité : fréquence observée à l'entraînement par nombre de points."""
+    cible = f"cible_{h}an"
+    freq = train.groupby(points_expert(train))[cible].mean()
+    proba = pd.Series(points_expert(test)).map(freq).fillna(train[cible].mean()).to_numpy()
+    departage = test["taux_epargne_brute"].rank(pct=True, ascending=False).fillna(0.5).to_numpy()
+    return np.clip(proba + 1e-6 * departage, 0, 1)
+
+
 def logistique(train, test, h):
     """Régression logistique régularisée (L2) sur les ratios rendus gaussiens."""
     X = colonnes_variables(train)
@@ -77,7 +103,8 @@ def lightgbm(train, test, h):
     return modele.predict_proba(test[X])[:, 1]
 
 
-MODELES = {"Persistance": persistance, "Logistique": logistique, "LightGBM": lightgbm}
+MODELES = {"Persistance": persistance, "Score expert": score_expert,
+           "Logistique": logistique, "LightGBM": lightgbm}
 
 
 # --- Métriques ---
@@ -98,13 +125,22 @@ def mesurer(y, score):
     return res
 
 
-def evaluer(table, origine_test, h):
-    """Compare les modèles sur toutes les communes et sur les seules communes saines en T."""
+def evaluer(table, origine_test, h, scores=None):
+    """Compare les modèles sur toutes les communes et sur les seules communes saines en T.
+
+    Si une liste `scores` est fournie, on y ajoute les prédictions commune par commune
+    (pour le bootstrap et la calibration, sans réentraîner).
+    """
     train, test = decouper(table, origine_test, h)
     lignes = []
     for nom, f in MODELES.items():
         score = f(train, test, h)
         y = test[f"cible_{h}an"]
+        if scores is not None:
+            scores.append(pd.DataFrame({
+                "Code Insee 2025 Commune": test["Code Insee 2025 Commune"].to_numpy(),
+                "origine": origine_test, "h": h, "modèle": nom, "score": score,
+                "y": y.to_numpy(), "saine": (test["en_difficulte"] == 0).to_numpy()}))
         lignes.append({"modèle": nom, "population": "toutes les communes", **mesurer(y, score)})
         saines = (test["en_difficulte"] == 0).to_numpy()
         lignes.append({"modèle": nom, "population": "saines en T (nouvelles entrées)",

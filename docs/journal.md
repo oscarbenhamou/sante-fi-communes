@@ -3,10 +3,23 @@
 Fichier tenu à jour au fil du projet : décisions, constats sur les données, modifications du code.
 Les entrées les plus récentes sont en haut de chaque section.
 
+## Contexte métier : le bureau GP2A (vérifié le 15/12/2026)
+
+- GP2A = bureau « Gestion et valorisation financières et fiscales locales et hospitalières » de la DGFiP. Une de ses divisions assure la maîtrise d'ouvrage des outils de valorisation financière du secteur public local : fiches financières AEFF, **SCORE (réseau d'alerte des collectivités)**, CCL-LOC (publication des comptes). Elle accompagne les utilisateurs du réseau (conseillers aux décideurs locaux, chargés de mission d'analyse financière) et **pilote la campagne du réseau d'alerte**. Source : offre d'emploi GP2A (choisirleservicepublic.gouv.fr, réf. MEF_2026-31739, dépubliée ; lue via un extrait de moteur de recherche).
+- Réseau d'alerte des finances locales : circulaires du 20 mars 2001 et du 4 janvier 2013 (rénovation). Une inscription a des conséquences : priorité du contrôle de légalité (circulaire du 25 janvier 2012), critère repris dans des textes législatifs. La Cour des comptes a relevé la confidentialité du dispositif.
+- **Non vérifié** : la méthode de calcul de SCORE (indicateurs, seuils). À demander en entretien.
+- Conséquence pour le projet : l'utilisateur est le pilote national d'un dispositif d'alerte existant. Le modèle doit être jugé contre les règles actuelles (approchées ici par la persistance), sur la précision des listes (une inscription n'est pas anodine), l'anticipation, la stabilité d'une année sur l'autre et la charge de travail par département.
+
 ## Décisions
 
 | Date | Décision | Raison | Alternative écartée |
 |---|---|---|---|
+| 15/12/2026 | evaluation.py, evaluer.py | Score expert ajouté aux modèles ; le backtesting enregistre les prédictions hors échantillon commune par commune (data/interim/scores_backtest.parquet) |
+| 15/12/2026 | src/sante_fi_communes/incertitude.py, scripts/incertitude.py | Création : bootstrap apparié (IC 95 % des métriques moyennes sur les années et des écarts avec LightGBM), recalibrage isotonique en validation temporelle (appris sur les années < T), courbes de calibration et ECE, précision réalisée par niveau d'alerte |
+| 15/12/2026 | Ajout d'un « score expert » (barème par points : taux d'épargne brute, capacité de désendettement, fonds de roulement, frais de personnel, dette / recettes, dégradation de l'épargne) comme baseline | GP2A pilote un outil de cotation à règles (SCORE) : il faut battre ce type de règle, pas seulement la persistance. Ce n'est pas SCORE (méthode non publique) mais une reconstitution du type de barème de l'analyse financière | Comparer à la persistance seule |
+| 15/12/2026 | Niveaux d'alerte sur probabilité : Alerte ≥ 0,50 ; À surveiller ≥ 0,25 | Lisibles pour le bureau, précision réalisée mesurée par année dans le backtesting | Probabilités brutes |
+| 15/12/2026 | Utilisateur principal de l'application : le bureau GP2A (pilotage national) | C'est le commanditaire du stage ; ses décisions : où concentrer l'analyse et l'accompagnement, quels critères d'alerte retenir, quel bilan national présenter | Réseau local, préfectures, élus (risque de stigmatisation) |
+| 15/12/2026 | Synthèse : note administrative de 2 pages adressée à GP2A, exportable en Word ou PDF | Livrable demandé par le brief, joignable à la candidature | Onglet de l'application seulement |
 | 15/12/2026 | app/app.py | Application Streamlit : classement filtrable (horizon, département, taille, nouvelles entrées), fiche commune (comptes, comparaison à la strate, capacité de désendettement et seuil, SHAP), vue macro (chocs annotés), performance des modèles, import d'une nouvelle année avec contrôle de complétude, méthode et limites. Testée avec AppTest |
 | 15/12/2026 | features.py, evaluation.py, evaluer.py | Option --cible durable ; colonne fin_cible_{h}an pour que le découpage n'utilise que des cibles connues à la date de test |
 | 15/12/2026 | prediction.py, predire.py | Contributions SHAP par commune enregistrées (data/processed/shap.parquet) ; population de la dernière année (et non de la première) |
@@ -34,6 +47,7 @@ Les entrées les plus récentes sont en haut de chaque section.
 
 ## Constats sur les données
 
+- **Test sur 4 années (prévisions 2021 à 2024, horizon 1 an)** : AUC-PR persistance 0,24, score expert 0,26, logistique 0,33, LightGBM 0,37 ; P@100 0,27 / 0,40 / 0,62 / 0,70. Bootstrap apparié (50 tirages, test) : écart LightGBM − score expert = 0,11 [0,106 ; 0,118], significatif ; LightGBM − logistique = 0,04 [0,035 ; 0,042]. LightGBM est déjà bien calibré (ECE 0,004) : le recalibrage isotonique ne l'améliore pas.
 - **Validation externe du pipeline** : nos sommes d'épargne brute des communes (13,45 / 14,65 / 14,21 / 14,62 Md€ de 2022 à 2025), d'épargne nette (7,12 / 8,15 / 7,76 / 8,07) et de dépenses d'investissement hors remboursements (24,91 / 27,25 / 29,85 / 31,78) coïncident avec les annexes du rapport 2026 de l'OFGL (14,63 Md€ d'épargne brute en 2025 ; l'écart de 0,01 correspond aux comptes 2025 encore manquants). Budgets annexes, fusions et encodage sont donc correctement traités.
 - **Cible « difficulté durable »** (deux années de suite ; découpage décalé d'un an) : taux de base 4,6 % à 1 an. LightGBM : AUC-PR 0,27 soit 6,0 fois le hasard (contre 3,9 fois pour la cible annuelle) ; P@100 0,59 (12,7 fois le hasard) ; nouvelles entrées 4,2 fois le hasard (contre 3,2). À 3 ans : 3,6 fois (contre 2,4). Le signal est plus net une fois le bruit des franchissements ponctuels retiré : l'hypothèse du bruit est confirmée.
 - **Taille des communes et SHAP** : la contribution SHAP de la taille est positive pour les communes de moins de 500 habitants (+0,28 sous 200) et négative au-delà de 2 000 (−0,82 au-delà de 10 000). La volatilité du taux d'épargne brute (écart-type médian 2012-2025) est de 0,122 sous 200 habitants contre 0,033 au-delà de 10 000. Mécanisme probable : petits budgets, une opération ponctuelle fait basculer le ratio. Taux de difficulté 2025 : 16,9 % sous 200 habitants, 7,7 % au-delà de 10 000.
@@ -76,6 +90,17 @@ Les entrées les plus récentes sont en haut de chaque section.
 ## Point d'étape (15/12, 0 h 30)
 
 Version 1 validée par Oscar : application lancée et fonctionnelle (Chrome ; page blanche sous Safari, connexion WebSocket probablement bloquée).
+
+## Plan du 15/12 au matin (envoi à midi)
+
+1. GitHub : compte, gh auth login, dépôt en ligne (15 min)
+2. Rigueur technique : intervalles de confiance par bootstrap (LightGBM contre persistance et TimesFM), courbes de calibration (30 min)
+3. TimesFM sur plusieurs origines de test, pas une seule (20 min, en arrière-plan)
+4. Application recentrée sur les décisions de GP2A : capacité d'analyse → précision attendue de la liste (« sur 100 alertes, environ 78 se confirment »), niveaux d'alerte (confirmée, à surveiller), évolution depuis l'an dernier, points à vérifier par commune (60 min)
+5. Note de 2 pages à GP2A (45 min)
+6. README et fiche modèle (45 min)
+7. Si le temps le permet : modèle hybride (prévisions TimesFM comme variables de LightGBM) sur un échantillon
+8. Envoi avant midi
 
 ## Reste à faire (version 1, échéance 15/12 midi)
 
