@@ -164,12 +164,20 @@ uv sync                      # installe l'environnement figé par uv.lock
 uv run pytest -q             # 10 tests
 ```
 
-Les données ne sont pas versionnées (plusieurs gigaoctets). Pour lancer l'application, il faut d'abord les
-télécharger et construire le panel (voir la section suivante, étapes 1 et 2, puis `predire.py`), puis :
+L'application se lance tout de suite, sur une copie allégée des résultats versionnée dans `data_app/`
+(comptes 2012-2025, prévisions, facteurs SHAP, scores des campagnes simulées ; environ 70 Mo) :
 
 ```bash
 uv run streamlit run app/app.py    # ouvre http://localhost:8501
 ```
+
+Les données brutes (plusieurs gigaoctets) ne sont pas versionnées. Pour tout recalculer, ou pour importer une
+nouvelle année depuis l'application, il faut d'abord les télécharger et construire le panel (section suivante) :
+l'application utilise alors `data/processed/` à la place de `data_app/`.
+
+**Version en ligne.** L'application peut être hébergée gratuitement sur Streamlit Community Cloud : fichier
+principal `app/app.py`, dépendances dans `app/requirements.txt` (légères, sans PyTorch). L'import de nouvelles
+données y est désactivé.
 
 ## 6. Reproduire tous les résultats
 
@@ -202,7 +210,8 @@ Notes pratiques :
 ## 7. Organisation du dépôt
 
 ```
-app/app.py                     application Streamlit
+app/app.py                     application Streamlit (dépendances en ligne : app/requirements.txt)
+data_app/                      copie allégée des données et résultats, lue par l'application
 src/sante_fi_communes/
     data.py                    lecture des deux formats OFGL, panel commune × année
     features.py                ratios, définition de la difficulté, cibles à 1 et 3 ans

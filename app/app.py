@@ -21,12 +21,17 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))   # paquet du projet, aussi en ligne
 from sante_fi_communes.features import (ANNEE, COMMUNE, DETTE, DRF, EB, RRF,
                                         SEUIL_DESENDETTEMENT, calculer_ratios)
 from sante_fi_communes.prediction import libelle
 
 RACINE = Path(__file__).resolve().parents[1]
 PROCESSED, INTERIM, REPORTS = RACINE / "data/processed", RACINE / "data/interim", RACINE / "reports"
+# Version en ligne : sans les données complètes, l'application lit une copie allégée versionnée (data_app/)
+EN_LIGNE = not (PROCESSED / "panel.parquet").exists() and (RACINE / "data_app/panel.parquet").exists()
+if EN_LIGNE:
+    PROCESSED = INTERIM = RACINE / "data_app"
 CLASSES = [0, 200, 500, 2000, 10000, 1e9]
 NOMS_CLASSES = ["< 200 hab.", "200 à 500", "500 à 2 000", "2 000 à 10 000", "> 10 000"]
 CHOCS = pd.DataFrame({"annee": [2014, 2020, 2022],
@@ -280,6 +285,10 @@ décisions récentes. Une alerte est un **signal à vérifier** par une analyse 
 
 onglets = st.tabs(["Préparer la campagne", "Fiche commune", "Vue nationale",
                    "Fiabilité du modèle", "Mettre à jour les données"])
+st.markdown("<div class='pied'>Version pilote réalisée par Oscar Benhamou à partir des données publiques de "
+            "l'OFGL (comptes des communes, balances comptables DGFiP). Il ne s'agit pas d'un outil officiel "
+            "de la DGFiP. Code source : github.com/oscarbenhamou/sante-fi-communes</div>", unsafe_allow_html=True)
+
 
 # ================================================================ 1. CAMPAGNE (bureau GP2A)
 with onglets[0]:
@@ -892,6 +901,10 @@ with onglets[4]:
         "Importer les comptes d'une nouvelle année (ou corriger une année) au format OFGL, par exemple "
         "l'export filtré :  \n`https://data.ofgl.fr/api/explore/v2.1/catalog/datasets/ofgl-base-communes/"
         "exports/csv?use_labels=true&refine=exer:2026&refine=type_de_budget:Budget%20principal`")
+    if EN_LIGNE:
+        st.info("Dans la version en ligne, l'import est désactivé : il demande les données complètes et les "
+                "bibliothèques de calcul, installées sur le poste de travail. Voir le README pour l'utiliser en local.")
+        st.stop()
     fichier = st.file_uploader("Fichier OFGL (.csv, .csv.gz ou .zip)", type=["csv", "gz", "zip"])
     if fichier is not None and st.button("Intégrer et relancer les prédictions", type="primary"):
         from sante_fi_communes.data import construire_panel, lire_fichier
@@ -916,7 +929,3 @@ with onglets[4]:
             st.code(sortie.stdout[-3000:] or sortie.stderr[-3000:])
             st.cache_data.clear()
             statut.update(label="Mise à jour terminée : rechargez la page.", state="complete")
-
-st.markdown("<div class='pied'>Version pilote réalisée par Oscar Benhamou à partir des données publiques de "
-            "l'OFGL (comptes des communes, balances comptables DGFiP). Il ne s'agit pas d'un outil officiel "
-            "de la DGFiP. Code source : github.com/oscarbenhamou/sante-fi-communes</div>", unsafe_allow_html=True)
