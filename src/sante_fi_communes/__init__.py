@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from sante-fi-communes!")
+"""Prévoir la santé financière des communes à partir des comptes publiés par l'OFGL."""

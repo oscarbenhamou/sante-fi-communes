@@ -1,13 +1,14 @@
 [project]
 name = "sante-fi-communes"
 version = "0.1.0"
-description = "Add your description here"
+description = "Prévoir la santé financière des communes : modèles entraînés contre modèles de fondation, et application d'aide à la décision"
 readme = "README.md"
 authors = [
     { name = "Oscar Benhamou", email = "oscar.benhamou@student-cs.fr" }
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "chronos-forecasting>=2.0",
     "lightgbm>=4.7.0",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
@@ -20,9 +21,6 @@ dependencies = [
     "streamlit>=1.68.0",
     "timesfm[torch]>=3.0.2",
 ]
-
-[project.scripts]
-sante-fi-communes = "sante_fi_communes:main"
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14.0"]
