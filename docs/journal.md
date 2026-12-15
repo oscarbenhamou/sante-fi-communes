@@ -54,6 +54,8 @@ Les entrées les plus récentes sont en haut de chaque section.
 - **Validation externe du pipeline** : nos sommes d'épargne brute des communes (13,45 / 14,65 / 14,21 / 14,62 Md€ de 2022 à 2025), d'épargne nette (7,12 / 8,15 / 7,76 / 8,07) et de dépenses d'investissement hors remboursements (24,91 / 27,25 / 29,85 / 31,78) coïncident avec les annexes du rapport 2026 de l'OFGL (14,63 Md€ d'épargne brute en 2025 ; l'écart de 0,01 correspond aux comptes 2025 encore manquants). Budgets annexes, fusions et encodage sont donc correctement traités.
 - **Cible « difficulté durable »** (deux années de suite ; découpage décalé d'un an) : taux de base 4,6 % à 1 an. LightGBM : AUC-PR 0,27 soit 6,0 fois le hasard (contre 3,9 fois pour la cible annuelle) ; P@100 0,59 (12,7 fois le hasard) ; nouvelles entrées 4,2 fois le hasard (contre 3,2). À 3 ans : 3,6 fois (contre 2,4). Le signal est plus net une fois le bruit des franchissements ponctuels retiré : l'hypothèse du bruit est confirmée.
 - **Taille des communes et SHAP** : la contribution SHAP de la taille est positive pour les communes de moins de 500 habitants (+0,28 sous 200) et négative au-delà de 2 000 (−0,82 au-delà de 10 000). La volatilité du taux d'épargne brute (écart-type médian 2012-2025) est de 0,122 sous 200 habitants contre 0,033 au-delà de 10 000. Mécanisme probable : petits budgets, une opération ponctuelle fait basculer le ratio. Taux de difficulté 2025 : 16,9 % sous 200 habitants, 7,7 % au-delà de 10 000.
+- **Référence statistique naïve probabiliste** (dernière valeur, incertitude tirée des variations passées, sans apprentissage), test de la chaîne sur 1 000 communes et 4 dates par horizon : AUC-PR moyenne à 1 an 0,34 (LightGBM 0,47, situation actuelle 0,31) ; à 3 ans 0,23 (LightGBM 0,28, situation actuelle 0,20). LightGBM gagne aux 4 dates. À vérifier : TimesFM fait-il mieux que cette référence naïve ? Sinon, le modèle de fondation n'apporte rien pour classer le risque.
+- **Chaîne hybride testée avec la référence naïve** (3 000 communes, 6 dates) : écart d'AUC-PR quasi nul (+0,0005), attendu puisque la référence naïve n'ajoute aucune information. Le vrai test se fait avec TimesFM.
 - **TimesFM 2.5 zero-shot sur 1 000 communes** : à 1 an (2023 → 2024, base 0,108) AUC-PR TimesFM 0,28, LightGBM 0,39, persistance 0,21 ; à 3 ans (2022 → 2025, base 0,118) 0,18 / 0,22 / 0,18. Prévision de l'épargne brute : TimesFM bat « dernière valeur » (1 an : MAE 92 562 € contre 99 991 €, sMAPE 47,7 % contre 54,4 % ; 3 ans : 130 749 € contre 135 490 €). Hypothèse centrale confirmée : le modèle entraîné sur toutes les communes bat le modèle de fondation commune par commune pour classer le risque ; TimesFM reste utile pour prévoir les niveaux.
 - **SHAP (modèle final)** : variables les plus influentes à 1 an : capacité de désendettement, taux d'épargne de gestion, taille, taux d'épargne brute, évolution du taux d'épargne brute, part des impôts locaux, part de la DGF, fonds de roulement. Cohérent avec l'analyse financière classique.
 - **Premier test TimesFM 2.5 zero-shot** (200 communes, prévision 2023 → 2024, taux de base 0,09) : AUC-PR TimesFM 0,33, LightGBM 0,51, persistance 0,25. Prévision de l'épargne brute 2024 : MAE TimesFM 178 182 € contre 169 631 € pour « dernière valeur », mais sMAPE 44,4 % contre 52,6 %. Échantillon trop petit pour conclure (les P@k n'ont pas de sens sur 200 communes) : à refaire sur 1 000 communes et à 3 ans.
@@ -82,6 +84,11 @@ Les entrées les plus récentes sont en haut de chaque section.
 
 | Date | Fichier | Modification |
 |---|---|---|
+| 15/12/2026 | src/sante_fi_communes/fondation.py | Création : interface commune aux modèles de fondation (TimesFM 2.5, Chronos-2) et à une référence naïve probabiliste ; risque = P(EB < dette / 12) lu sur les quantiles ; modèle chargé une fois par processus |
+| 15/12/2026 | scripts/comparer_fondation.py | Création : modèles de fondation contre LightGBM sur 4 dates par horizon (1 et 3 ans), même échantillon, prévisions en cache |
+| 15/12/2026 | scripts/hybride.py | Création : prévisions du modèle de fondation comme variables de LightGBM, 3 000 communes, 6 dates de test |
+| 15/12/2026 | tests/test_sante_fi.py | Création : 10 tests (définition de la difficulté, absence de fuite, P@k, lecture des quantiles, complétude du panel) |
+| 15/12/2026 | reports/rapport_2_pages.pdf, scripts/construire_note.py | Note de synthèse 2 pages au format IGF (sans logo), section TimesFM ajoutée ; chiffres non calculés retirés |
 | 14/12/2026 | src/sante_fi_communes/features.py | Création : calculer_ratios (16 ratios par mécanisme), en_difficulte (EB < 0 ou dette > 12 × EB), construire_table (dynamiques à 1 et 3 ans, cibles à t+1 et t+3, nouvelles entrées ; décalages par jointure sur l'année). Testé sur 2015-2017 |
 | 14/12/2026 | (page de suivi) | Chronomètres automatiques selon le statut ; plan réorganisé autour de l'échéance de midi |
 | 14/12/2026 | docs/journal.md | Création du journal |
@@ -114,3 +121,11 @@ Version 1 validée par Oscar : application lancée et fonctionnelle (Chrome ; pa
 4. TimesFM 2.5 zero-shot sur un échantillon
 5. ~~SHAP, application Streamlit~~ fait
 6. Affiner l'application, README et fiche modèle, mise en ligne GitHub, envoi
+
+## Plan du 15/12 après-midi
+
+1. Envoyer la candidature avant 14 h (note PDF + lien GitHub), après commit et push
+2. Comparaison des modèles de fondation sur 4 dates par horizon : TimesFM 2.5, Chronos-2, référence naïve (scripts/comparer_fondation.py)
+3. Modèle hybride LightGBM + TimesFM (scripts/hybride.py)
+4. Intégrer les résultats dans l'application (onglet Fiabilité) et dans la note
+5. Préparation de l'entretien : pitch de 2 minutes, questions techniques
